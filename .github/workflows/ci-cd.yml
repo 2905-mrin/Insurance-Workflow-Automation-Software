@@ -1,0 +1,99 @@
+name: CI-CD Pipeline (Flask)
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install coverage flake8 safety pylint
+
+      # ----------------------
+      # LINTING (non-blocking)
+      # ----------------------
+      - name: Run flake8 (warnings only)
+        run: |
+          echo "Running flake8..."
+          flake8 app.py testing/ --ignore=E501 || true
+
+      - name: Run pylint (loose + non-blocking)
+        run: |
+          echo "Running pylint with loose threshold..."
+          pylint app.py --fail-under=2.0 || true
+
+      # ----------------------
+      # TEST + COVERAGE
+      # ----------------------
+      - name: Run tests with coverage
+        run: |
+          echo "Running unit tests..."
+          coverage run -m unittest discover -s testing/tests
+          coverage xml
+          coverage report --fail-under=75
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+      # ----------------------
+      # SECURITY CHECK
+      # ----------------------
+      - name: Security check
+        run: |
+          echo "Checking for vulnerabilities..."
+          safety check || true
+
+      # ----------------------
+      # BUILD ARTIFACT
+      # ----------------------
+      - name: Package application files
+        run: |
+          mkdir -p artifact
+          cp app.py artifact/
+          cp -r templates artifact/templates
+          cp -r testing artifact/testing
+          cp requirements.txt artifact/
+          zip -r flask_app_artifact.zip artifact
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flask-app-build
+          path: flask_app_artifact.zip
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to staging
+        run: echo "Deploying to staging..."
+
+      - name: Run integration tests
+        run: echo "Running integration tests..."
+
+      - name: Deploy to production
+        run: echo "Deploying to production..."

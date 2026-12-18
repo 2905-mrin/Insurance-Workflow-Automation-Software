@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}KYC Requests{% endblock %}
+
+{% block content %}
+<div class="container mt-3">
+  <h4>KYC Requests</h4>
+  {% if requests %}
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead>
+        <tr><th>User</th><th>Email</th><th>Aadhar</th><th>PAN</th><th>Document</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for u in requests %}
+        <tr>
+          <td>{{ u.username }}</td>
+          <td>{{ u.email }}</td>
+          <td>{{ u.aadhar_number }}</td>
+          <td>{{ u.pan_number }}</td>
+          <td>
+            {% if u.kyc_document %}
+              <a href="{{ url_for('uploaded_file', filename=u.kyc_document) }}" target="_blank">View</a>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_kyc_approve', user_id=u.id) }}" style="display:inline">
+              <button class="btn btn-sm btn-success">Approve</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin_kyc_reject', user_id=u.id) }}" style="display:inline" class="ms-1">
+              <button class="btn btn-sm btn-danger">Reject</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="alert alert-info">No pending KYC requests.</div>
+  {% endif %}
+</div>
+{% endblock %}
